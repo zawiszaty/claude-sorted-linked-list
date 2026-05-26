@@ -39,4 +39,4 @@ jobs:
         run: ./vendor/bin/php-cs-fixer fix --dry-run --diff
 
       - name: Mutation testing
-        run: ./vendor/bin/infection --min-msi=80 --min-covered-msi=80
+        run: ./vendor/bin/pest --mutate --path=src --min=80 --parallel

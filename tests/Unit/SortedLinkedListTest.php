@@ -284,6 +284,63 @@ describe('SortedLinkedList — sorting invariant (internal node inspection)', fu
 
         expect($extractValues($list))->toBe(range(1, 20));
     });
+
+    // -----------------------------------------------------------------------
+    // Stable duplicate ordering — custom comparator (gap 1 & 2 closure tests)
+    // -----------------------------------------------------------------------
+
+    it('inserts a value equal to the head after the head, not before (stable ordering at head)', function () use ($extractValues): void {
+        $byTens = new class implements \Zawiszaty\ClaudeSortedLinkedList\Comparator\ComparatorInterface {
+            #[\Override]
+            public function compare(int|string $a, int|string $b): int
+            {
+                return intdiv((int) $a, 10) <=> intdiv((int) $b, 10);
+            }
+        };
+
+        $list = new SortedLinkedList(ListType::Int, $byTens);
+        $list->add(20);
+        $list->add(21); // "equal" to 20 under comparator → must land AFTER 20
+
+        // A < → <= mutant on the head-check would swap these, yielding [21, 20].
+        expect($extractValues($list))->toBe([20, 21]);
+    });
+
+    it('inserts a value equal to a middle node after it, not before (stable ordering in middle)', function () use ($extractValues): void {
+        $byTens = new class implements \Zawiszaty\ClaudeSortedLinkedList\Comparator\ComparatorInterface {
+            #[\Override]
+            public function compare(int|string $a, int|string $b): int
+            {
+                return intdiv((int) $a, 10) <=> intdiv((int) $b, 10);
+            }
+        };
+
+        $list = new SortedLinkedList(ListType::Int, $byTens);
+        $list->add(10); // group 1
+        $list->add(20); // group 2
+        $list->add(30); // group 3
+        $list->add(21); // group 2 — "equal" to 20 → must land AFTER 20, before 30
+
+        // A >= → > mutant on the loop guard would yield [10, 21, 20, 30].
+        expect($extractValues($list))->toBe([10, 20, 21, 30]);
+    });
+
+    it('preserves insertion order for three equal-under-comparator values', function () use ($extractValues): void {
+        $byTens = new class implements \Zawiszaty\ClaudeSortedLinkedList\Comparator\ComparatorInterface {
+            #[\Override]
+            public function compare(int|string $a, int|string $b): int
+            {
+                return intdiv((int) $a, 10) <=> intdiv((int) $b, 10);
+            }
+        };
+
+        $list = new SortedLinkedList(ListType::Int, $byTens);
+        $list->add(20);
+        $list->add(21);
+        $list->add(22);
+
+        expect($extractValues($list))->toBe([20, 21, 22]);
+    });
 });
 
 // ---------------------------------------------------------------------------

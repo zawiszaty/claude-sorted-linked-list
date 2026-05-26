@@ -469,6 +469,33 @@ describe('addAll', function (): void {
         expect($list->count())->toBe(3)
             ->and($extractValues($list))->toBe([5, 5, 5]);
     });
+
+    it('leaves the internal chain empty after a mid-failure on an empty list', function () use ($extractValues): void {
+        $list = new SortedLinkedList(ListType::Int);
+
+        expect(fn() => $list->addAll([1, 2, 'bad']))->toThrow(InvalidTypeException::class);
+
+        expect($extractValues($list))->toBe([]);
+    });
+
+    it('accepts an ArrayIterator and sorts its values', function () use ($extractValues): void {
+        $list = new SortedLinkedList(ListType::Int);
+        $list->addAll(new \ArrayIterator([3, 1, 2]));
+
+        expect($extractValues($list))->toBe([1, 2, 3]);
+    });
+
+    it('inserts nothing when a generator yields a bad element after valid ones', function () use ($extractValues): void {
+        $list = new SortedLinkedList(ListType::Int);
+        $gen = (static function (): \Generator {
+            yield 1;
+            yield 'bad';
+            yield 3;
+        })();
+
+        expect(fn() => $list->addAll($gen))->toThrow(InvalidTypeException::class);
+        expect($extractValues($list))->toBe([]);
+    });
 });
 
 // ---------------------------------------------------------------------------

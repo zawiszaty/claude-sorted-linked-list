@@ -1,5 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <files psalm-version="6.16.1@f1f5de594dc76faf8784e02d3dc4716c91c6f6ac">
+  <file src="src/Comparator/ComparatorInterface.php">
+    <PossiblyUnusedMethod>
+      <code><![CDATA[compare]]></code>
+    </PossiblyUnusedMethod>
+  </file>
+  <file src="src/Comparator/DefaultComparator.php">
+    <UnusedClass>
+      <code><![CDATA[DefaultComparator]]></code>
+    </UnusedClass>
+  </file>
   <file src="src/Exception/EmptyListException.php">
     <UnusedClass>
       <code><![CDATA[EmptyListException]]></code>
@@ -19,5 +29,10 @@
     <PossiblyUnusedMethod>
       <code><![CDATA[validate]]></code>
     </PossiblyUnusedMethod>
+  </file>
+  <file src="src/Node.php">
+    <UnusedClass>
+      <code><![CDATA[Node]]></code>
+    </UnusedClass>
   </file>
 </files>

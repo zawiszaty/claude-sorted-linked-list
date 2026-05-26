@@ -1,0 +1,314 @@
+<?php
+
+declare(strict_types=1);
+
+use Zawiszaty\ClaudeSortedLinkedList\Comparator\ComparatorInterface;
+use Zawiszaty\ClaudeSortedLinkedList\Exception\InvalidTypeException;
+use Zawiszaty\ClaudeSortedLinkedList\ListType;
+use Zawiszaty\ClaudeSortedLinkedList\SortedLinkedList;
+
+// ---------------------------------------------------------------------------
+// Constructor / type binding
+// ---------------------------------------------------------------------------
+
+describe('SortedLinkedList — constructor and type binding', function (): void {
+    it('accepts add(int) on a ListType::Int list without error', function (): void {
+        $list = new SortedLinkedList(ListType::Int);
+
+        // Must not throw
+        $list->add(1);
+
+        expect($list->count())->toBe(1);
+    });
+
+    it('accepts add(string) on a ListType::String list without error', function (): void {
+        $list = new SortedLinkedList(ListType::String);
+
+        $list->add('hello');
+
+        expect($list->count())->toBe(1);
+    });
+
+    it('throws InvalidTypeException when adding a string into an Int list', function (): void {
+        $list = new SortedLinkedList(ListType::Int);
+
+        expect(fn() => $list->add('not-an-int'))->toThrow(InvalidTypeException::class);
+    });
+
+    it('throws InvalidTypeException when adding an int into a String list', function (): void {
+        $list = new SortedLinkedList(ListType::String);
+
+        expect(fn() => $list->add(42))->toThrow(InvalidTypeException::class);
+    });
+
+    it('uses a custom comparator when injected', function (): void {
+        // A reverse comparator that records every call.
+        $calls = [];
+
+        $reverseComparator = new class ($calls) implements ComparatorInterface {
+            /** @param array<int, array{int|string, int|string}> $calls */
+            public function __construct(private array &$calls) {}
+
+            #[\Override]
+            public function compare(int|string $a, int|string $b): int
+            {
+                $this->calls[] = [$a, $b];
+
+                return $b <=> $a; // reverse order
+            }
+        };
+
+        $list = new SortedLinkedList(ListType::Int, $reverseComparator);
+        $list->add(1);
+        $list->add(3);
+        $list->add(2);
+
+        // The comparator must have been called at least twice (for the 2nd and 3rd insertions).
+        expect(count($calls))->toBeGreaterThanOrEqual(2);
+
+        // count() must still reflect all three elements.
+        expect($list->count())->toBe(3);
+    });
+});
+
+// ---------------------------------------------------------------------------
+// add() — count and isEmpty
+// ---------------------------------------------------------------------------
+
+describe('SortedLinkedList — count() and isEmpty()', function (): void {
+    it('has count 0 and is empty on a new list', function (): void {
+        $list = new SortedLinkedList(ListType::Int);
+
+        expect($list->count())->toBe(0)
+            ->and($list->isEmpty())->toBeTrue();
+    });
+
+    it('has count 1 and is not empty after one add', function (): void {
+        $list = new SortedLinkedList(ListType::Int);
+        $list->add(7);
+
+        expect($list->count())->toBe(1)
+            ->and($list->isEmpty())->toBeFalse();
+    });
+
+    it('has count 3 after three adds', function (): void {
+        $list = new SortedLinkedList(ListType::Int);
+        $list->add(10);
+        $list->add(5);
+        $list->add(20);
+
+        expect($list->count())->toBe(3);
+    });
+
+    it('count increments correctly for string values', function (): void {
+        $list = new SortedLinkedList(ListType::String);
+        $list->add('banana');
+        $list->add('apple');
+
+        expect($list->count())->toBe(2)
+            ->and($list->isEmpty())->toBeFalse();
+    });
+});
+
+// ---------------------------------------------------------------------------
+// add() — type enforcement stays consistent after successful adds
+// ---------------------------------------------------------------------------
+
+describe('SortedLinkedList — type enforcement after successful additions', function (): void {
+    it('still rejects a wrong-type value after prior successful adds', function (): void {
+        $list = new SortedLinkedList(ListType::Int);
+        $list->add(1);
+        $list->add(2);
+
+        expect(fn() => $list->add('oops'))->toThrow(InvalidTypeException::class);
+
+        // List must not have grown from the failed add
+        expect($list->count())->toBe(2);
+    });
+});
+
+// ---------------------------------------------------------------------------
+// add() — duplicates are accepted
+// ---------------------------------------------------------------------------
+
+describe('SortedLinkedList — duplicates', function (): void {
+    it('does not throw when the same int is added twice', function (): void {
+        $list = new SortedLinkedList(ListType::Int);
+        $list->add(5);
+
+        // Must not throw
+        $list->add(5);
+
+        expect($list->count())->toBe(2);
+    });
+
+    it('does not throw when the same string is added twice', function (): void {
+        $list = new SortedLinkedList(ListType::String);
+        $list->add('foo');
+        $list->add('foo');
+
+        expect($list->count())->toBe(2);
+    });
+
+    it('accepts many identical values', function (): void {
+        $list = new SortedLinkedList(ListType::Int);
+
+        for ($i = 0; $i < 10; ++$i) {
+            $list->add(42);
+        }
+
+        expect($list->count())->toBe(10);
+    });
+});
+
+// ---------------------------------------------------------------------------
+// add() — ordering verified via Closure::bind (Phase 3 internal check)
+//
+// Full toArray()-based assertions are deferred to Phase 7. Here we verify
+// correct ordering by reading internal node state through Closure::bind so
+// that we can confirm the invariant without exposing a public accessor.
+// ---------------------------------------------------------------------------
+
+describe('SortedLinkedList — sorting invariant (internal node inspection)', function (): void {
+    /**
+     * Extract the list's values in linked-list order by binding a closure to
+     * the SortedLinkedList instance and walking the $head chain.
+     *
+     * @param SortedLinkedList<int|string> $list
+     * @return list<int|string>
+     */
+    $extractValues = static function (SortedLinkedList $list): array {
+        $reader = Closure::bind(
+            static function (SortedLinkedList $l): array {
+                $values = [];
+                $current = $l->head;
+                while ($current !== null) {
+                    $values[] = $current->value;
+                    $current = $current->next;
+                }
+
+                return $values;
+            },
+            null,
+            SortedLinkedList::class,
+        );
+
+        return $reader($list);
+    };
+
+    it('single element: list contains exactly that element', function () use ($extractValues): void {
+        $list = new SortedLinkedList(ListType::Int);
+        $list->add(99);
+
+        expect($extractValues($list))->toBe([99]);
+    });
+
+    it('two elements inserted in reverse order are stored ascending', function () use ($extractValues): void {
+        $list = new SortedLinkedList(ListType::Int);
+        $list->add(3);
+        $list->add(1);
+
+        expect($extractValues($list))->toBe([1, 3]);
+    });
+
+    it('multiple elements inserted in random order are stored ascending', function () use ($extractValues): void {
+        $list = new SortedLinkedList(ListType::Int);
+
+        foreach ([5, 2, 8, 1, 9, 3, 7, 4, 6, 0] as $v) {
+            $list->add($v);
+        }
+
+        expect($extractValues($list))->toBe([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    });
+
+    it('duplicate values appear after all prior equal values (stable order)', function () use ($extractValues): void {
+        $list = new SortedLinkedList(ListType::Int);
+        $list->add(2);
+        $list->add(1);
+        $list->add(2); // second 2 must follow the first 2
+
+        // Both 2s must be present and in insertion order within their group
+        expect($extractValues($list))->toBe([1, 2, 2]);
+    });
+
+    it('string list is sorted lexicographically', function () use ($extractValues): void {
+        $list = new SortedLinkedList(ListType::String);
+        $list->add('cherry');
+        $list->add('apple');
+        $list->add('banana');
+
+        expect($extractValues($list))->toBe(['apple', 'banana', 'cherry']);
+    });
+
+    it('inserts at head when the new value is the smallest', function () use ($extractValues): void {
+        $list = new SortedLinkedList(ListType::Int);
+        $list->add(10);
+        $list->add(5);
+        $list->add(1);
+
+        expect($extractValues($list))->toBe([1, 5, 10]);
+    });
+
+    it('inserts at tail when the new value is the largest', function () use ($extractValues): void {
+        $list = new SortedLinkedList(ListType::Int);
+        $list->add(1);
+        $list->add(5);
+        $list->add(10);
+
+        expect($extractValues($list))->toBe([1, 5, 10]);
+    });
+
+    it('custom reverse comparator stores values in descending order', function () use ($extractValues): void {
+        $reverse = new class implements ComparatorInterface {
+            #[\Override]
+            public function compare(int|string $a, int|string $b): int
+            {
+                return $b <=> $a;
+            }
+        };
+
+        $list = new SortedLinkedList(ListType::Int, $reverse);
+        $list->add(1);
+        $list->add(3);
+        $list->add(2);
+
+        expect($extractValues($list))->toBe([3, 2, 1]);
+    });
+
+    it('maintains invariant for 20 ints inserted in descending order', function () use ($extractValues): void {
+        $list = new SortedLinkedList(ListType::Int);
+
+        for ($i = 20; $i >= 1; --$i) {
+            $list->add($i);
+        }
+
+        expect($extractValues($list))->toBe(range(1, 20));
+    });
+});
+
+// ---------------------------------------------------------------------------
+// Implements Countable and IteratorAggregate
+// ---------------------------------------------------------------------------
+
+describe('SortedLinkedList — interface compliance', function (): void {
+    it('implements Countable', function (): void {
+        $list = new SortedLinkedList(ListType::Int);
+
+        expect($list)->toBeInstanceOf(Countable::class);
+    });
+
+    it('implements IteratorAggregate', function (): void {
+        $list = new SortedLinkedList(ListType::Int);
+
+        expect($list)->toBeInstanceOf(IteratorAggregate::class);
+    });
+
+    it('count() is consistent with PHP built-in count()', function (): void {
+        $list = new SortedLinkedList(ListType::Int);
+        $list->add(1);
+        $list->add(2);
+        $list->add(3);
+
+        expect(count($list))->toBe(3);
+    });
+});

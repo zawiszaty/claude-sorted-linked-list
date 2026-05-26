@@ -344,6 +344,134 @@ describe('SortedLinkedList — sorting invariant (internal node inspection)', fu
 });
 
 // ---------------------------------------------------------------------------
+// addAll()
+// ---------------------------------------------------------------------------
+
+describe('addAll', function (): void {
+    /**
+     * Extract the list's values in linked-list order by binding a closure to
+     * the SortedLinkedList instance and walking the $head chain.
+     *
+     * @param SortedLinkedList<int|string> $list
+     * @return list<int|string>
+     */
+    $extractValues = static function (SortedLinkedList $list): array {
+        $reader = Closure::bind(
+            static function (SortedLinkedList $l): array {
+                $values = [];
+                $current = $l->head;
+                while ($current !== null) {
+                    $values[] = $current->value;
+                    $current = $current->next;
+                }
+
+                return $values;
+            },
+            null,
+            SortedLinkedList::class,
+        );
+
+        return $reader($list);
+    };
+
+    // Happy path -----------------------------------------------------------
+
+    it('addAll([]) on an empty list leaves count at 0', function (): void {
+        $list = new SortedLinkedList(ListType::Int);
+        $list->addAll([]);
+
+        expect($list->count())->toBe(0)
+            ->and($list->isEmpty())->toBeTrue();
+    });
+
+    it('addAll([3, 1, 2]) on an empty list yields 3 elements in sorted order', function () use ($extractValues): void {
+        $list = new SortedLinkedList(ListType::Int);
+        $list->addAll([3, 1, 2]);
+
+        expect($list->count())->toBe(3)
+            ->and($extractValues($list))->toBe([1, 2, 3]);
+    });
+
+    it('addAll([5, 4]) on a non-empty list keeps all elements sorted', function () use ($extractValues): void {
+        $list = new SortedLinkedList(ListType::Int);
+        $list->add(3);
+        $list->addAll([5, 4]);
+
+        expect($list->count())->toBe(3)
+            ->and($extractValues($list))->toBe([3, 4, 5]);
+    });
+
+    it('addAll works with a generator', function () use ($extractValues): void {
+        $list = new SortedLinkedList(ListType::Int);
+
+        $gen = (static function (): \Generator {
+            yield 2;
+            yield 1;
+        })();
+
+        $list->addAll($gen);
+
+        expect($list->count())->toBe(2)
+            ->and($extractValues($list))->toBe([1, 2]);
+    });
+
+    // Transactional contract -----------------------------------------------
+
+    it('throws InvalidTypeException when an Int list receives a mixed iterable, list count unchanged', function (): void {
+        $list = new SortedLinkedList(ListType::Int);
+
+        expect(fn() => $list->addAll([1, 'bad', 3]))->toThrow(InvalidTypeException::class);
+
+        expect($list->count())->toBe(0);
+    });
+
+    it('throws InvalidTypeException when the first element is invalid, list count unchanged', function (): void {
+        $list = new SortedLinkedList(ListType::Int);
+
+        expect(fn() => $list->addAll(['bad', 2, 3]))->toThrow(InvalidTypeException::class);
+
+        expect($list->count())->toBe(0);
+    });
+
+    it('throws InvalidTypeException when only the last element is invalid, list count unchanged', function (): void {
+        $list = new SortedLinkedList(ListType::Int);
+
+        expect(fn() => $list->addAll([1, 2, 'bad']))->toThrow(InvalidTypeException::class);
+
+        expect($list->count())->toBe(0);
+    });
+
+    it('preserves existing elements unchanged after a failed addAll', function () use ($extractValues): void {
+        $list = new SortedLinkedList(ListType::Int);
+        $list->add(10);
+        $list->add(20);
+
+        expect(fn() => $list->addAll([5, 'bad', 30]))->toThrow(InvalidTypeException::class);
+
+        expect($list->count())->toBe(2)
+            ->and($extractValues($list))->toBe([10, 20]);
+    });
+
+    // Edge cases -----------------------------------------------------------
+
+    it('addAll with a single valid element behaves like add()', function () use ($extractValues): void {
+        $list = new SortedLinkedList(ListType::Int);
+        $list->addAll([42]);
+
+        expect($list->count())->toBe(1)
+            ->and($extractValues($list))->toBe([42]);
+    });
+
+    it('addAll with duplicate values inserts all of them', function () use ($extractValues): void {
+        $list = new SortedLinkedList(ListType::Int);
+        $list->addAll([5, 5, 5]);
+
+        expect($list->count())->toBe(3)
+            ->and($extractValues($list))->toBe([5, 5, 5]);
+    });
+});
+
+// ---------------------------------------------------------------------------
 // Implements Countable and IteratorAggregate
 // ---------------------------------------------------------------------------
 

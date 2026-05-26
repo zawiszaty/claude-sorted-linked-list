@@ -57,6 +57,58 @@ final class SortedLinkedList implements \Countable, \IteratorAggregate
             );
         }
 
+        $this->insert($value);
+    }
+
+    /**
+     * Insert all values from an iterable into the list, maintaining sorted order.
+     *
+     * Transactional: all elements are validated before any insertion is performed.
+     * If any element fails type validation the list is left completely unmodified.
+     *
+     * @param iterable<mixed> $values
+     * @phpstan-param iterable<int|string> $values
+     * @psalm-param iterable<array-key, int|string> $values
+     *
+     * @throws InvalidTypeException when any element does not match the list's ListType.
+     */
+    public function addAll(iterable $values): void
+    {
+        /** @var list<int|string> $validated */
+        $validated = [];
+        $index = 0;
+
+        foreach ($values as $v) {
+            if (!$this->type->validate($v)) {
+                throw new InvalidTypeException(
+                    sprintf(
+                        'Element at index %d has invalid type: expected %s, got %s.',
+                        $index,
+                        $this->type->name,
+                        get_debug_type($v),
+                    ),
+                );
+            }
+
+            $validated[] = $v;
+            ++$index;
+        }
+
+        foreach ($validated as $v) {
+            $this->insert($v);
+        }
+    }
+
+    /**
+     * Perform the raw linked-list insertion of a pre-validated value.
+     *
+     * This method bypasses the ListType check — callers must ensure the value
+     * has already been validated.  Separated from add() so that addAll() can
+     * pass a plain int|string without triggering PHPStan's generic-constraint
+     * error on the @param T annotation of add().
+     */
+    private function insert(int|string $value): void
+    {
         $node = new Node($value);
 
         if ($this->head === null || $this->comparator->compare($value, $this->head->value) < 0) {

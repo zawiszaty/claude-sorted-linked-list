@@ -19,6 +19,12 @@ describe('InvalidTypeException', function (): void {
         expect($exception->getMessage())->not->toBeEmpty();
     });
 
+    it('has the exact default message', function (): void {
+        $exception = new InvalidTypeException();
+
+        expect($exception->getMessage())->toBe('Value type does not match the list type.');
+    });
+
     it('extends \\InvalidArgumentException', function (): void {
         $exception = new InvalidTypeException();
 
@@ -55,6 +61,12 @@ describe('IndexOutOfBoundsException', function (): void {
         expect($exception->getMessage())->not->toBeEmpty();
     });
 
+    it('has the exact default message', function (): void {
+        $exception = new IndexOutOfBoundsException();
+
+        expect($exception->getMessage())->toBe('Index is out of bounds.');
+    });
+
     it('extends \\OutOfRangeException', function (): void {
         $exception = new IndexOutOfBoundsException();
 
@@ -89,6 +101,12 @@ describe('EmptyListException', function (): void {
         $exception = new EmptyListException();
 
         expect($exception->getMessage())->not->toBeEmpty();
+    });
+
+    it('has the exact default message', function (): void {
+        $exception = new EmptyListException();
+
+        expect($exception->getMessage())->toBe('Cannot access elements of an empty list.');
     });
 
     it('extends \\UnderflowException', function (): void {

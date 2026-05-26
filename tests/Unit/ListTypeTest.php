@@ -38,6 +38,11 @@ describe('ListType::Int->validate()', function (): void {
     it('does not coerce numeric string "1" to int', function (): void {
         expect(ListType::Int->validate('1'))->toBeFalse();
     });
+
+    it('returns true for PHP_INT_MAX and PHP_INT_MIN', function (): void {
+        expect(ListType::Int->validate(PHP_INT_MAX))->toBeTrue();
+        expect(ListType::Int->validate(PHP_INT_MIN))->toBeTrue();
+    });
 });
 
 describe('ListType::String->validate()', function (): void {
@@ -73,5 +78,15 @@ describe('ListType::String->validate()', function (): void {
 
     it('does not coerce integer 1 to string', function (): void {
         expect(ListType::String->validate(1))->toBeFalse();
+    });
+});
+
+describe('ListType cross-case mutual exclusivity', function (): void {
+    it('Int and String cases yield opposite results for the same value', function (): void {
+        expect(ListType::Int->validate(5))->toBeTrue();
+        expect(ListType::String->validate(5))->toBeFalse();
+
+        expect(ListType::String->validate('5'))->toBeTrue();
+        expect(ListType::Int->validate('5'))->toBeFalse();
     });
 });

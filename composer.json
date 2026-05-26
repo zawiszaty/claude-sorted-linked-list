@@ -1,0 +1,33 @@
+{
+    "name": "zawiszaty/claude-sorted-linked-list",
+    "description": "A production-quality sorted linked list library for PHP",
+    "type": "library",
+    "require": {
+        "php": "^8.5"
+    },
+    "require-dev": {
+        "pestphp/pest": "^3.0",
+        "phpstan/phpstan": "^2.0",
+        "phpstan/phpstan-strict-rules": "^2.0",
+        "vimeo/psalm": "^6.0",
+        "friendsofphp/php-cs-fixer": "^3.0",
+        "infection/infection": "^0.29"
+    },
+    "autoload": {
+        "psr-4": {
+            "Zawiszaty\\ClaudeSortedLinkedList\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tests\\": "tests/"
+        }
+    },
+    "minimum-stability": "stable",
+    "config": {
+        "allow-plugins": {
+            "pestphp/pest-plugin": true,
+            "infection/extension-installer": true
+        }
+    }
+}
